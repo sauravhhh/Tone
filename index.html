@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Tone — iPhone texture filters, in your browser</title>
+<meta name="description" content="Pick one of 6 iPhone texture filters, apply it to your photo, and download the full-resolution result.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' rx='6' fill='%230a7d3e'/%3E%3Ccircle cx='12' cy='12' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#141414; --muted:#6e6e6e; --surface:#f4f3f1; --surface-2:#ebe9e6;
+    --accent:#0a7d3e; --line:#e7e5e2; --radius:18px;
+    --margin:clamp(16px,4vw,48px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fff;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 var(--margin)}
+  header{padding:22px 0 8px}
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .brand{font-size:26px;font-weight:700;letter-spacing:-.03em}
+  .brand span{color:var(--accent)}
+  .tag{color:var(--muted);font-size:15px}
+  h1{font-size:clamp(30px,5vw,52px);line-height:1.05;letter-spacing:-.04em;font-weight:700;margin:26px 0 8px;max-width:16ch}
+  .lede{color:#4a4a4a;font-size:18px;max-width:56ch}
+  .lede b{color:var(--ink)}
+
+  /* upload */
+  .drop{margin-top:26px;border:2px dashed #cfccc8;border-radius:var(--radius);padding:26px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:#fff}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#f7faf8}
+  .drop strong{display:block;font-size:17px}
+  .drop span{color:var(--muted);font-size:14px}
+  .drop input{display:none}
+  .samplebtn{margin-top:10px;background:none;border:0;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .meta{margin-top:10px;color:var(--muted);font-size:14px}
+
+  /* preview */
+  .stage{margin-top:22px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+  .preview{border-radius:var(--radius);overflow:hidden;background:var(--surface);position:relative;min-height:280px;display:grid;place-items:center}
+  .preview canvas{max-width:100%;max-height:72vh;width:auto;height:auto;display:block}
+  .preview .hint{position:absolute;left:12px;bottom:12px;background:rgba(20,20,20,.78);color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;pointer-events:none}
+  .panel{background:var(--surface);border-radius:var(--radius);padding:20px;position:sticky;top:16px}
+  .panel h2{font-size:19px;letter-spacing:-.02em}
+  .panel .desc{color:var(--muted);font-size:14px;margin-top:2px}
+  .settings{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px}
+  .settings span{font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:#4a4a4a}
+  .settings span b{color:var(--ink)}
+  label.strength{display:block;margin-top:18px;font-size:14px;font-weight:600}
+  label.strength output{float:right;color:var(--muted);font-weight:400}
+  input[type=range]{width:100%;margin-top:8px;accent-color:var(--accent)}
+  .rowbtns{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  button{font:inherit;cursor:pointer}
+  .btn-primary{flex:1;min-width:150px;background:var(--ink);color:#fff;border:0;border-radius:999px;height:48px;font-weight:600;font-size:16px}
+  .btn-primary:disabled{opacity:.5;cursor:wait}
+  .btn-ghost{background:#fff;border:1px solid var(--line);border-radius:999px;height:48px;padding:0 18px;font-weight:600;font-size:15px}
+  select{font:inherit;height:48px;border:1px solid var(--line);border-radius:999px;padding:0 12px;background:#fff;color:var(--ink)}
+  .progress{margin-top:14px;display:none}
+  .progress.on{display:block}
+  .progress .bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+  .progress .bar i{display:block;height:100%;width:0%;background:var(--accent);border-radius:99px;transition:width .15s}
+  .progress p{font-size:13px;color:var(--muted);margin-top:6px}
+  .res{font-size:13px;color:var(--muted);margin-top:12px}
+  .res b{color:var(--ink)}
+
+  /* filter strip */
+  .filters{margin-top:22px}
+  .filters h2{font-size:19px;letter-spacing:-.02em}
+  .filters p{color:var(--muted);font-size:14px;margin-top:2px}
+  .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin-top:14px}
+  .card{border:2px solid transparent;border-radius:16px;overflow:hidden;background:var(--surface);cursor:pointer;padding:0;text-align:left;transition:border-color .15s,transform .15s}
+  .card:hover{transform:translateY(-2px)}
+  .card.sel{border-color:var(--accent)}
+  .card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#ddd}
+  .card .nm{font-size:13.5px;font-weight:600;padding:8px 10px 2px;line-height:1.25}
+  .card .ct{font-size:12px;color:var(--muted);padding:0 10px 9px}
+  footer{padding:44px 0 36px;color:var(--muted);font-size:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  footer a{color:var(--ink)}
+  @media (max-width:900px){
+    .stage{grid-template-columns:1fr}
+    .panel{position:static}
+    .strip{grid-template-columns:repeat(4,1fr)}
+  }
+  @media (max-width:560px){
+    .strip{grid-template-columns:repeat(2,1fr)}
+    .preview canvas{max-height:60vh}
+  }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top">
+    <div class="brand">Tone<span>.</span></div>
+    <div class="tag">6 iPhone texture filters · full-resolution export</div>
+  </div>
+  <h1>Give your photo a texture filter.</h1>
+  <p class="lede">The 6 iPhone photo filters from <b>@noorielova</b> on X, as real editing settings. Upload a photo, pick a filter, download it in <b>full HD resolution</b> — nothing is downscaled.</p>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="image/*">
+    <strong>Drop a photo here, or tap to choose one</strong>
+    <span>JPG, PNG or WebP · processed on your device, nothing is uploaded</span>
+  </label>
+  <button class="samplebtn" id="sampleBtn" type="button">or use the sample photo</button>
+  <div class="meta" id="fileMeta"></div>
+</header>
+
+<main class="wrap">
+  <section class="stage">
+    <div class="preview" id="previewBox">
+      <canvas id="previewCanvas"></canvas>
+      <div class="hint" id="compareHint">Hold the photo to compare with the original</div>
+    </div>
+
+    <aside class="panel">
+      <h2 id="filterName">Vintage Deep Green</h2>
+      <div class="desc" id="filterDesc">Deep green, moody and vintage.</div>
+      <div class="settings" id="settingsList"></div>
+      <label class="strength">Strength <output id="strengthOut">100%</output>
+        <input type="range" id="strength" min="0" max="100" value="100">
+      </label>
+      <div class="rowbtns">
+        <button class="btn-primary" id="downloadBtn" type="button">Download HD</button>
+        <select id="format" aria-label="Download format">
+          <option value="jpeg">JPG</option>
+          <option value="png">PNG</option>
+        </select>
+      </div>
+      <div class="progress" id="progress">
+        <div class="bar"><i id="progressBar"></i></div>
+        <p id="progressText">Processing at full resolution…</p>
+      </div>
+      <div class="res" id="resLine"></div>
+      <button class="btn-ghost" id="compareBtn" type="button" style="margin-top:14px;width:100%">Hold to compare — original</button>
+    </aside>
+  </section>
+
+  <section class="filters">
+    <h2>Pick a filter</h2>
+    <p>Each thumbnail is a live preview on your photo.</p>
+    <div class="strip" id="strip"></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>© 2026 Tone · Filters from <a href="https://x.com/noorielova/status/2129622584321077744" target="_blank" rel="noopener">@noorielova on X</a></span>
+  <span>Made by <a href="https://github.com/sauravhhh" target="_blank" rel="noopener">sauravhhh</a></span>
+</footer>
+
+<script>
+"use strict";
+/* The 6 filters, exactly as published (iPhone Photos edit values). */
+const FILTERS = [
+  { id:"dark-tone", name:"Textured Dark Tone", desc:"Dark, moody and textured.",
+    s:{ exposure:-20, brightness:-13, highlights:-15, shadows:-55, contrast:20, sharpen:16 } },
+  { id:"dark-texture", name:"Dark Texture Filter", desc:"Dark texture, warm and punchy.",
+    s:{ exposure:9, vibrance:-11, shadows:-10, contrast:14, brightness:-7, saturation:-8, temperature:5, tint:4, sharpen:54 } },
+  { id:"insta-low", name:"Instagram Low Saturation", desc:"Muted, soft and washed out.",
+    s:{ brightness:10, exposure:8, saturation:-16, sharpen:10, contrast:-25 } },
+  { id:"vintage-green", name:"Vintage Deep Green", desc:"Deep green, moody and vintage.",
+    s:{ contrast:30, brightness:-8, exposure:-10, saturation:-5, tint:-20, sharpen:8 } },
+  { id:"forest", name:"Green Forest Filter", desc:"Cool green forest tones.",
+    s:{ exposure:-5, vibrance:-35, highlights:-5, shadows:-10, contrast:12, brightness:-25, temperature:-30, hue:-10, sharpen:20 } },
+  { id:"summer-sun", name:"Summer Sun Filter", desc:"Bright, warm summer light.",
+    s:{ exposure:10, vibrance:15, highlights:-70, shadows:-10, contrast:-25, brightness:15, saturation:15, temperature:10, hue:5, sharpen:2 } },
+];
+const LABELS = { exposure:"Exposure", brightness:"Brightness", highlights:"Highlights", shadows:"Shadows", contrast:"Contrast", saturation:"Saturation", vibrance:"Vibrance", temperature:"Temperature", tint:"Tint", hue:"Hue", sharpen:"Sharpening" };
+
+const $ = id => document.getElementById(id);
+const stripEl = $("strip"), previewCanvas = $("previewCanvas"), pctx = previewCanvas.getContext("2d");
+let srcImg = null, srcW = 0, srcH = 0, selected = "vintage-green", strength = 100;
+let previewOrig = null; /* ImageData of the unfiltered preview, for compare */
+
+/* ---------- filter engine ---------- */
+function scaledSettings(f, str){
+  const k = str / 100, out = {};
+  for (const key in f.s) out[key] = f.s[key] * k;
+  return out;
+}
+function hueMatrix(deg){
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [
+    0.213 + 0.787*c - 0.213*s, 0.715 - 0.715*c - 0.715*s, 0.072 - 0.072*c + 0.928*s,
+    0.213 - 0.213*c + 0.143*s, 0.715 + 0.285*c + 0.140*s, 0.072 - 0.072*c - 0.283*s,
+    0.213 - 0.213*c - 0.787*s, 0.715 - 0.715*c + 0.715*s, 0.072 + 0.928*c + 0.072*s
+  ];
+}
+/* One colour pass over data (Uint8ClampedArray), rows y0..y1 of an image w wide. */
+function colourPass(data, w, y0, y1, st){
+  const expF = Math.pow(2, (st.exposure || 0) / 100);
+  const brightAdd = (st.brightness || 0) * 0.8;
+  const conF = 1 + (st.contrast || 0) / 100;
+  const satF = 1 + (st.saturation || 0) / 100;
+  const vib = (st.vibrance || 0) / 100;
+  const tempR = (st.temperature || 0) * 0.5, tempB = -(st.temperature || 0) * 0.5;
+  const tintG = -(st.tint || 0) * 0.3;
+  const hiAmt = (st.highlights || 0) * 0.5, shAmt = (st.shadows || 0) * 0.5;
+  const hm = st.hue ? hueMatrix(st.hue) : null;
+  const start = y0 * w * 4, end = y1 * w * 4;
+  for (let i = start; i < end; i += 4){
+    let r = data[i], g = data[i+1], b = data[i+2];
+    r *= expF; g *= expF; b *= expF;
+    r += brightAdd; g += brightAdd; b += brightAdd;
+    r = (r - 128) * conF + 128; g = (g - 128) * conF + 128; b = (b - 128) * conF + 128;
+    let lum = 0.2126*r + 0.7152*g + 0.0722*b;
+    if (lum > 128){ const adj = hiAmt * (lum - 128) / 127; r += adj; g += adj; b += adj; }
+    if (lum < 128){ const adj = shAmt * (128 - lum) / 128; r += adj; g += adj; b += adj; }
+    lum = 0.2126*r + 0.7152*g + 0.0722*b;
+    r = lum + (r - lum) * satF; g = lum + (g - lum) * satF; b = lum + (b - lum) * satF;
+    if (vib){
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const sp = mx === 0 ? 0 : (mx - mn) / mx;
+      const f = 1 + vib * (1 - sp);
+      r = lum + (r - lum) * f; g = lum + (g - lum) * f; b = lum + (b - lum) * f;
+    }
+    r += tempR; b += tempB; g += tintG;
+    if (hm){
+      const nr = r*hm[0] + g*hm[1] + b*hm[2];
+      const ng = r*hm[3] + g*hm[4] + b*hm[5];
+      const nb = r*hm[6] + g*hm[7] + b*hm[8];
+      r = nr; g = ng; b = nb;
+    }
+    data[i]   = r < 0 ? 0 : r > 255 ? 255 : r;
+    data[i+1] = g < 0 ? 0 : g > 255 ? 255 : g;
+    data[i+2] = b < 0 ? 0 : b > 255 ? 255 : b;
+  }
+}
+/* Sharpen pass (3x3 kernel) over rows y0..y1; src is a copy of the pre-sharpen data. */
+function sharpenPass(data, src, w, h, y0, y1, amt){
+  const a = amt / 100 * 0.5, c0 = 1 + 4 * a;
+  for (let y = y0; y < y1; y++){
+    for (let x = 0; x < w; x++){
+      const i = (y * w + x) * 4;
+      const xl = x > 0 ? i - 4 : i, xr = x < w - 1 ? i + 4 : i;
+      const yu = y > 0 ? i - w * 4 : i, yd = y < h - 1 ? i + w * 4 : i;
+      for (let ch = 0; ch < 3; ch++){
+        const v = src[i+ch] * c0 - a * (src[xl+ch] + src[xr+ch] + src[yu+ch] + src[yd+ch]);
+        data[i+ch] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+    }
+  }
+}
+/* Apply a filter to an ImageData in place (synchronous, for previews/thumbs). */
+function applyToImageData(imgData, filter, str){
+  const st = scaledSettings(filter, str);
+  colourPass(imgData.data, imgData.width, 0, imgData.height, st);
+  if (st.sharpen) {
+    const src = new Uint8ClampedArray(imgData.data);
+    sharpenPass(imgData.data, src, imgData.width, imgData.height, 0, imgData.height, st.sharpen);
+  }
+}
+/* Draw srcImg into a canvas capped at maxDim, return the canvas. */
+function drawScaled(maxDim){
+  const sc = Math.min(1, maxDim / Math.max(srcW, srcH));
+  const w = Math.max(1, Math.round(srcW * sc)), h = Math.max(1, Math.round(srcH * sc));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  c.getContext("2d").drawImage(srcImg, 0, 0, w, h);
+  return c;
+}
+
+/* ---------- rendering ---------- */
+function renderPreview(){
+  if (!srcImg) return;
+  const c = drawScaled(1000);
+  const ctx = c.getContext("2d");
+  const id = ctx.getImageData(0, 0, c.width, c.height);
+  previewOrig = new ImageData(new Uint8ClampedArray(id.data), c.width, c.height);
+  const f = FILTERS.find(x => x.id === selected);
+  if (f) applyToImageData(id, f, strength);
+  ctx.putImageData(id, 0, 0);
+  previewCanvas.width = c.width; previewCanvas.height = c.height;
+  pctx.putImageData(id, 0, 0);
+  $("filterName").textContent = f ? f.name : "Original";
+  $("filterDesc").textContent = f ? f.desc : "No filter — your photo as it is.";
+  $("settingsList").innerHTML = f
+    ? Object.keys(f.s).map(k => `<span><b>${LABELS[k]}</b> ${f.s[k] > 0 ? "+" : ""}${f.s[k]}</span>`).join("")
+    : `<span>No adjustments</span>`;
+  $("resLine").innerHTML = `Your photo: <b>${srcW} × ${srcH}px</b> · download keeps the full size`;
+}
+function renderThumbs(){
+  const c = drawScaled(240);
+  document.querySelectorAll("#strip .card").forEach(card => {
+    const id = card.dataset.id;
+    const ctx = c.getContext("2d");
+    const imgData = ctx.getImageData(0, 0, c.width, c.height);
+    const f = FILTERS.find(x => x.id === id);
+    if (f) applyToImageData(imgData, f, 100);
+    const t = document.createElement("canvas"); t.width = c.width; t.height = c.height;
+    t.getContext("2d").putImageData(imgData, 0, 0);
+    card.querySelector("img").src = t.toDataURL("image/jpeg", 0.82);
+  });
+}
+function buildStrip(){
+  const items = [{ id:"original", name:"Original", ct:"No filter" }]
+    .concat(FILTERS.map(f => ({ id:f.id, name:f.name, ct:Object.keys(f.s).length + " settings" })));
+  stripEl.innerHTML = items.map(it =>
+    `<button class="card${it.id === selected ? " sel" : ""}" data-id="${it.id}" type="button">
+       <img alt="${it.name} preview"><div class="nm">${it.name}</div><div class="ct">${it.ct}</div>
+     </button>`).join("");
+  stripEl.querySelectorAll(".card").forEach(card => {
+    card.addEventListener("click", () => {
+      selected = card.dataset.id;
+      stripEl.querySelectorAll(".card").forEach(x => x.classList.toggle("sel", x === card));
+      renderPreview();
+    });
+  });
+}
+/* ---------- loading ---------- */
+function loadImage(img){
+  srcImg = img; srcW = img.naturalWidth; srcH = img.naturalHeight;
+  $("fileMeta").textContent = `Loaded ${srcW} × ${srcH}px`;
+  renderThumbs(); renderPreview();
+}
+function loadFromFile(file){
+  if (!file || !file.type.startsWith("image/")) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => { loadImage(img); };
+  img.src = url;
+}
+function loadSample(){
+  const img = new Image();
+  img.onload = () => { loadImage(img); $("fileMeta").textContent = `Sample photo ${srcW} × ${srcH}px — upload your own to edit it`; };
+  img.src = "sample.webp";
+}
+
+/* ---------- HD export ---------- */
+async function downloadHD(){
+  if (!srcImg) return;
+  const btn = $("downloadBtn"), prog = $("progress"), bar = $("progressBar"), txt = $("progressText");
+  btn.disabled = true; prog.classList.add("on"); bar.style.width = "2%";
+  txt.textContent = "Processing at full resolution…";
+  try {
+    const f = FILTERS.find(x => x.id === selected);
+    const st = f ? scaledSettings(f, strength) : null;
+    const canvas = document.createElement("canvas");
+    canvas.width = srcW; canvas.height = srcH;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(srcImg, 0, 0);
+    const imgData = ctx.getImageData(0, 0, srcW, srcH);
+    const rowsPerChunk = Math.max(64, Math.floor(400000 / srcW));
+    if (st){
+      for (let y0 = 0; y0 < srcH; y0 += rowsPerChunk){
+        colourPass(imgData.data, srcW, y0, Math.min(srcH, y0 + rowsPerChunk), st);
+        bar.style.width = (2 + (y0 / srcH) * 68) + "%";
+        await new Promise(r => setTimeout(r, 0));
+      }
+      if (st.sharpen){
+        const src = new Uint8ClampedArray(imgData.data);
+        for (let y0 = 0; y0 < srcH; y0 += rowsPerChunk){
+          sharpenPass(imgData.data, src, srcW, srcH, y0, Math.min(srcH, y0 + rowsPerChunk), st.sharpen);
+          bar.style.width = (70 + (y0 / srcH) * 28) + "%";
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    bar.style.width = "100%"; txt.textContent = "Saving…";
+    const format = $("format").value;
+    const blob = await new Promise(res => canvas.toBlob(res, format === "png" ? "image/png" : "image/jpeg", 0.95));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `tone-${selected || "original"}-${srcW}x${srcH}.${format === "png" ? "png" : "jpg"}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    txt.textContent = `Done — saved at ${srcW} × ${srcH}px.`;
+  } catch (e){
+    txt.textContent = "Something went wrong while processing. Try a smaller photo.";
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => prog.classList.remove("on"), 2500);
+  }
+}
+
+/* ---------- events ---------- */
+$("file").addEventListener("change", e => loadFromFile(e.target.files[0]));
+const drop = $("drop");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); loadFromFile(e.dataTransfer.files[0]); });
+$("sampleBtn").addEventListener("click", loadSample);
+$("strength").addEventListener("input", e => {
+  strength = +e.target.value;
+  $("strengthOut").textContent = strength + "%";
+  renderPreview();
+});
+$("downloadBtn").addEventListener("click", downloadHD);
+/* hold-to-compare: press the photo (or the button) to see the original */
+const box = $("previewBox");
+const origShow = (on) => {
+  if (!srcImg || !previewOrig) return;
+  if (on) pctx.putImageData(previewOrig, 0, 0);
+  else renderPreview();
+};
+["pointerdown"].forEach(ev => {
+  box.addEventListener(ev, () => origShow(true));
+  $("compareBtn").addEventListener(ev, () => origShow(true));
+});
+["pointerup","pointerleave","pointercancel"].forEach(ev => {
+  box.addEventListener(ev, () => origShow(false));
+  $("compareBtn").addEventListener(ev, () => origShow(false));
+});
+
+/* ---------- init ---------- */
+buildStrip();
+loadSample();
+</script>
+</body>
+</html>
